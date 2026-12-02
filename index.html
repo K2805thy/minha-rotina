@@ -257,6 +257,11 @@ select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(
 .setrow{display:flex;align-items:center;gap:12px;margin-bottom:10px}
 .setrow .ci{width:38px;height:38px;border-radius:50%;background:var(--card2);display:grid;place-items:center;color:var(--c);flex:none}
 .setrow input{flex:1}
+.quotecard .q.long{font-size:clamp(15px,4vw,18px)}
+.affrow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.affrow input{flex:1;min-width:0}
+.affrow .ax{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:none;display:grid;place-items:center;color:var(--muted)}
+.affrow .ax svg.i{width:16px;height:16px}
 
 /* Barra inferior */
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(23,17,14,.95);backdrop-filter:blur(14px);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -557,6 +562,9 @@ dialog::backdrop{background:rgba(0,0,0,.62)}
     <div class="field"><label for="pName">Como quer ser chamada</label><input type="text" id="pName" maxlength="24" placeholder="Seu nome" autocomplete="given-name"></div>
     <div class="field"><label for="pPhrase">Frase da capa</label><input type="text" id="pPhrase" maxlength="60" placeholder="Pequenos hábitos, grandes conquistas."></div>
 
+    <div class="sec-h"><h2>Afirmações</h2></div>
+    <div class="box" id="pAff"></div>
+
     <div class="sec-h"><h2>Avisos</h2></div>
     <div class="box">
       <p>Com as notificações ativadas, o celular avisa no horário do lembrete, quando um prazo está perto, no resumo do dia e na hora do fechamento, mesmo com o app fechado.</p>
@@ -709,8 +717,11 @@ const ST={n:'Não iniciada',a:'Em andamento',w:'Aguardando terceiros',c:'Conclu�
 const ST_COLOR={n:'rgba(239,228,214,.35)',a:'var(--prog)',w:'var(--wait)',c:'var(--beige)',x:'var(--muted)'};
 const REM=[['','Sem lembrete'],['0','Na hora'],['5','5 min antes'],['15','15 min antes'],['30','30 min antes'],['60','1 hora antes'],['1440','1 dia antes']];
 const ICONS=['briefcase','mail','calendar','users','doc','folder','chart','phone2','house','bed','dish','shirt','broom','cart','spray','heart','drop','dumbbell','book','pill','wallet','lotus','moon','pen','sun','leaf','star'];
-const QUOTES=['“Disciplina é o que te leva até a vida que você sonha.”','“Um dia de cada vez, com calma e constância.”','“Pequenos passos todos os dias viram grandes conquistas.”','“Você não precisa ser perfeita, só precisa continuar.”','“Organizar é uma forma de cuidar de si.”','“O que é feito com calma é feito duas vezes melhor.”'];
-const SIDE=['“Sonhe. Planeje. Conquiste.”','“Devagar também é caminho.”','“Respire. Recomece.”','“Você é capaz.”','“Feito é melhor que perfeito.”'];
+// Afirmações sugeridas (a lista própria fica em state.profile.affirm)
+const AFFIRM_DEF=['Eu sou capaz de realizar tudo o que me proponho.','Um dia de cada vez, com calma e constância.','Pequenos passos todos os dias viram grandes conquistas.','Eu não preciso ser perfeita, só preciso continuar.','Organizar minha rotina é uma forma de cuidar de mim.','Eu mereço as coisas boas que estou construindo.','Eu confio no meu processo.','Disciplina me leva até a vida que eu sonho.','Hoje eu escolho fazer o meu melhor possível.','Eu respeito o meu ritmo.','Sonhe. Planeje. Conquiste.','Devagar também é caminho.','Respire. Recomece.','Feito é melhor que perfeito.'];
+const AFFIRM_MAX=90;
+function affirmList(){ const a=state.profile.affirm; const l=Array.isArray(a)?a.map(s=>String(s||'').trim()).filter(Boolean):[]; return l.length?l:AFFIRM_DEF; }
+function affirmOfDay(t,shift){ const l=affirmList(), n=l.length; const d=Math.floor(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())/86400000); const k=shift&&n>1?Math.max(1,Math.floor(n/2)):0; return '“'+l[(d+k)%n]+'”'; }
 
 const R=(type,extra)=>Object.assign({type},extra||{});
 const TEMPLATES={
@@ -974,7 +985,7 @@ function renderHome(){
     const bar=el('span','cb'); const bi=el('i'); bi.style.width=its.length?(d/its.length*100)+'%':'0'; bar.appendChild(bi); ct.appendChild(bar);
     b.appendChild(ct); b.onclick=()=>go(k); cats.appendChild(b);
   });
-  $('sideQuote').textContent=SIDE[t.getDate()%SIDE.length];
+  const sq=affirmOfDay(t,true); $('sideQuote').textContent=sq; $('sideQuote').classList.toggle('long',sq.length>44);
 
   // hoje
   const list=$('todayList'); list.textContent='';
@@ -993,7 +1004,7 @@ function renderHome(){
     ww.appendChild(h); const tl=el('div','tlist'); waits.slice(0,4).forEach(o=>tl.appendChild(taskRow(o,{showDate:true}))); ww.appendChild(tl);
   }
   $('closeSub').textContent=state.closed[tk]?'Dia encerrado. Toque para revisar':'Veja o que ficou pendente e transfira para amanhã';
-  $('quote').textContent=QUOTES[t.getDate()%QUOTES.length];
+  $('quote').textContent=affirmOfDay(t,false);
 }
 function fmtMin(m){ if(m<60) return m+' min'; const h=Math.floor(m/60),r=m%60; return h+'h'+(r?pad(r):''); }
 function waitingList(){
@@ -1170,7 +1181,32 @@ function renderSettings(){
     pc.appendChild(el('p','','Mude o nome das áreas, se quiser.'));
     CATS.forEach(c=>{const r=el('div','setrow');r.style.setProperty('--c',CAT_COLOR[c]);const ci=el('span','ci');ci.appendChild(icon(CAT_ICON[c]));const inp=el('input');inp.type='text';inp.maxLength=20;inp.placeholder=CAT_DEF[c];inp.value=(p.cats||{})[c]||'';inp.setAttribute('aria-label','Nome da área '+CAT_DEF[c]);inp.oninput=()=>{state.profile.cats=state.profile.cats||{};state.profile.cats[c]=inp.value.trim();save();renderHome();renderTasks();};r.append(ci,inp);pc.appendChild(r);});
   }
+  if(!$('pAff').contains(document.activeElement)) drawAffirm();
   notifState();
+}
+function drawAffirm(){
+  const box=$('pAff'); box.textContent='';
+  const own=Array.isArray(state.profile.affirm)&&state.profile.affirm.length>0;
+  box.appendChild(el('p','','O Início mostra uma afirmação por dia, escolhida da sua lista. Toque numa frase para editar.'));
+  const ensure=()=>{ if(!Array.isArray(state.profile.affirm)||!state.profile.affirm.length) state.profile.affirm=AFFIRM_DEF.slice(); return state.profile.affirm; };
+  const changed=()=>{ save(); renderHome(); };
+  (own?state.profile.affirm:AFFIRM_DEF).forEach((txt,i)=>{
+    const r=el('div','affrow'); const inp=el('input'); inp.type='text'; inp.maxLength=AFFIRM_MAX; inp.value=String(txt||''); inp.setAttribute('aria-label','Afirmação '+(i+1));
+    inp.oninput=()=>{ ensure()[i]=inp.value.slice(0,AFFIRM_MAX); changed(); };
+    inp.onblur=()=>{ const l=state.profile.affirm; if(Array.isArray(l)&&!String(l[i]||'').trim()){ l.splice(i,1); if(!l.length) delete state.profile.affirm; changed(); } setTimeout(()=>{ if(!box.contains(document.activeElement)) drawAffirm(); },0); };
+    const x=el('button','ax'); x.type='button'; x.setAttribute('aria-label','Apagar afirmação: '+txt); x.appendChild(icon('x'));
+    x.onclick=()=>{ const l=ensure(); l.splice(i,1); if(!l.length) delete state.profile.affirm; changed(); drawAffirm(); toast('Afirmação apagada'); };
+    r.append(inp,x); box.appendChild(r);
+  });
+  const add=el('div','affrow'); const ni=el('input'); ni.type='text'; ni.maxLength=AFFIRM_MAX; ni.placeholder='Escreva uma afirmação nova'; ni.setAttribute('aria-label','Nova afirmação');
+  const ab=el('button','pill solid'); ab.type='button'; ab.appendChild(icon('plus')); ab.appendChild(document.createTextNode('Adicionar'));
+  const doAdd=()=>{ const v=ni.value.trim(); if(!v){ ni.focus(); return; } ensure().push(v.slice(0,AFFIRM_MAX)); changed(); drawAffirm(); toast('Afirmação adicionada'); };
+  ab.onclick=doAdd; ni.onkeydown=e=>{ if(e.key==='Enter'){ e.preventDefault(); doAdd(); } };
+  add.append(ni,ab); box.appendChild(add);
+  if(own){ const rs=el('button','pill'); rs.type='button'; rs.textContent='Voltar para as sugestões'; rs.style.marginTop='4px';
+    rs.onclick=()=>{ if(!confirm('Trocar a sua lista pelas afirmações sugeridas? As frases que você escreveu serão apagadas.')) return; delete state.profile.affirm; changed(); drawAffirm(); };
+    box.appendChild(rs); }
+  else box.appendChild(el('p','hint','Esta é a lista sugerida. Ao editar, apagar ou adicionar, ela vira a sua lista. Se você apagar todas, a sugerida volta.'));
 }
 $('pName').addEventListener('input',e=>{state.profile.name=e.target.value.slice(0,24);save();renderHome();});
 $('pPhrase').addEventListener('input',e=>{state.profile.phrase=e.target.value.slice(0,60);save();renderHome();});
