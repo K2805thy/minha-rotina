@@ -1,7 +1,8 @@
 // Service worker do "Minha rotina": funciona sem internet e recebe notificações.
-const VERSAO = 'rotina-v1';
+const VERSAO = 'rotina-v2';
 const ARQUIVOS = ['./', './index.html', './config.js', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon.png'];
+  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon.png', './icons/badge-96.png'];
+const abs = p => new URL(p, self.registration.scope).href;
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSAO).then(c => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
@@ -28,16 +29,21 @@ self.addEventListener('fetch', e => {
   }
   // Chamadas ao banco (supabase.co) não passam pelo cache.
 });
+// Recebe o aviso e SEMPRE mostra uma notificação com o texto (se algo falhar, mostra o mínimo).
 self.addEventListener('push', e => {
-  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (_) { d = { title: 'Minha rotina', body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'Minha rotina', {
-    body: d.body || '', tag: d.tag || undefined, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', data: { url: './' }
-  }));
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { try { d = { body: e.data ? e.data.text() : '' }; } catch (__) { d = {}; } }
+  const title = String(d.title || 'Minha rotina');
+  const opts = { body: String(d.body || ''), icon: abs('icons/icon-192.png'), badge: abs('icons/badge-96.png'),
+    lang: 'pt-BR', data: { url: abs('./') } };
+  if (d.tag) { opts.tag = String(d.tag); opts.renotify = true; }
+  e.waitUntil(self.registration.showNotification(title, opts)
+    .catch(() => self.registration.showNotification(title, { body: opts.body })));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     for (const c of list) { if ('focus' in c) return c.focus(); }
-    return self.clients.openWindow('./');
+    return self.clients.openWindow(abs('./'));
   }));
 });
