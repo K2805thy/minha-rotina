@@ -1697,14 +1697,39 @@ async function pushUI(){
     unsupported:'Este navegador não recebe notificações. Os avisos aparecem dentro do app enquanto ele estiver aberto.',
     noconfig:'As notificações ainda não foram configuradas (falta a chave pública no arquivo config.js).'}[st]||'';
 }
+// A inscrição do aparelho fica presa à chave pública com que foi criada. Se a chave do
+// config.js mudou, a inscrição antiga é desfeita (e apagada do banco) e uma nova é criada.
+function subKeyMatches(sub){
+  try{ const k=sub.options&&sub.options.applicationServerKey; if(k){ const a=new Uint8Array(k), b=b64ToU8(CFG.VAPID_PUBLIC_KEY); return a.length===b.length&&a.every((v,i)=>v===b[i]); } }catch(e){}
+  try{ const s=localStorage.getItem('rotina-vapid'); if(s) return s===CFG.VAPID_PUBLIC_KEY; }catch(e){}
+  return true;
+}
+async function currentSub(reg){
+  let sub=await reg.pushManager.getSubscription();
+  if(sub&&!subKeyMatches(sub)){ const old=sub.endpoint; try{ await sub.unsubscribe(); }catch(e){} sub=null; try{ await sbc.from('push_subs').delete().eq('endpoint',old); }catch(e){} }
+  if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToU8(CFG.VAPID_PUBLIC_KEY)});
+  try{ localStorage.setItem('rotina-vapid',CFG.VAPID_PUBLIC_KEY); }catch(e){}
+  return sub;
+}
+// Ao abrir: se as notificações já estavam ativadas, confere a chave e renova a inscrição se preciso.
+async function refreshPush(){
+  try{
+    if(!me||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window)) return;
+    if(Notification.permission!=='granted'||!CFG.VAPID_PUBLIC_KEY||/COLE_AQUI/.test(CFG.VAPID_PUBLIC_KEY)) return;
+    const reg=await navigator.serviceWorker.getRegistration(); if(!reg) return;
+    const had=await reg.pushManager.getSubscription(); if(!had) return;
+    const sub=await currentSub(reg); const j=sub.toJSON();
+    await sbc.from('push_subs').upsert({endpoint:j.endpoint,user_id:me.id,p256dh:j.keys.p256dh,auth:j.keys.auth},{onConflict:'endpoint'});
+    pushUI();
+  }catch(e){ console.warn('renovar notificações',e); }
+}
 async function enablePush(){
   const h=$('pNotifH');
   try{
     const perm=await Notification.requestPermission();
     if(perm!=='granted'){ pushUI(); return; }
     const reg=await navigator.serviceWorker.ready;
-    let sub=await reg.pushManager.getSubscription();
-    if(!sub) sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64ToU8(CFG.VAPID_PUBLIC_KEY)});
+    const sub=await currentSub(reg);
     const j=sub.toJSON();
     const {error}=await sbc.from('push_subs').upsert({endpoint:j.endpoint,user_id:me.id,p256dh:j.keys.p256dh,auth:j.keys.auth},{onConflict:'endpoint'});
     if(error) throw error;
@@ -1782,7 +1807,7 @@ async function onLogin(user){
   if(!recovering) $('auth').hidden=true;
   syncMode=navigator.onLine?'load':'offline'; render(); updateSync();
   try{ await pull(); }catch(e){ syncMode='offline'; setStatus('Sem conexão agora. Suas tarefas do aparelho continuam aqui.'); }
-  subscribe(); loadNotified(); pushUI(); buildAgenda(); checkReminders();
+  subscribe(); loadNotified(); pushUI(); refreshPush(); buildAgenda(); checkReminders();
 }
 function onLogout(){
   if(channel){ try{ sbc.removeChannel(channel); }catch(e){} channel=null; }
