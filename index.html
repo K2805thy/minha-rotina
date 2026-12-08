@@ -257,6 +257,7 @@ select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(
 .setrow .ci{width:38px;height:38px;border-radius:50%;background:var(--card2);display:grid;place-items:center;color:var(--c);flex:none}
 .setrow input{flex:1}
 .quotecard .q.long{font-size:clamp(15px,4vw,18px)}
+.quotecard .q.xlong{font-size:clamp(13px,3.5vw,15px);line-height:1.15}
 .affrow{display:flex;align-items:center;gap:8px;margin-bottom:8px}
 .affrow input{flex:1;min-width:0}
 .affrow .ax{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:none;display:grid;place-items:center;color:var(--muted)}
@@ -850,6 +851,7 @@ img.logo{display:block;width:76px;height:76px;border-radius:22px;border:1px soli
 </svg>
 
 <script src="config.js"></script>
+<script src="afirmacoes.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 (function(){
@@ -884,28 +886,36 @@ const REM=[['','Sem lembrete'],['0','Na hora'],['5','5 min antes'],['15','15 min
 const ICONS=['briefcase','mail','calendar','users','doc','folder','chart','phone2','house','bed','dish','shirt','broom','cart','spray','heart','drop','dumbbell','book','pill','wallet','lotus','moon','pen','sun','leaf','star'];
 // Afirmações. Lista própria em state.profile.affirm ([{t,c}]; versão antiga: textos soltos),
 // categorias em state.profile.affirmCats ([{id,name}]) e aviso no celular em state.profile.affirmNotif.
-const AFF_CATS_DEF=[{id:'autoestima',name:'Autoestima'},{id:'calma',name:'Calma'},{id:'foco',name:'Foco e disciplina'}];
-const AFFIRM_DEF=[
-  {t:'Eu sou capaz de realizar tudo o que me proponho.',c:'autoestima'},
-  {t:'Um dia de cada vez, com calma e constância.',c:'calma'},
-  {t:'Pequenos passos todos os dias viram grandes conquistas.',c:'foco'},
-  {t:'Eu não preciso ser perfeita, só preciso continuar.',c:'autoestima'},
-  {t:'Organizar minha rotina é uma forma de cuidar de mim.',c:'foco'},
-  {t:'Eu mereço as coisas boas que estou construindo.',c:'autoestima'},
-  {t:'Eu confio no meu processo.',c:'calma'},
-  {t:'Disciplina me leva até a vida que eu sonho.',c:'foco'},
-  {t:'Hoje eu escolho fazer o meu melhor possível.',c:'foco'},
-  {t:'Eu respeito o meu ritmo.',c:'calma'},
-  {t:'Sonhe. Planeje. Conquiste.',c:'foco'},
-  {t:'Devagar também é caminho.',c:'calma'},
-  {t:'Respire. Recomece.',c:'calma'},
-  {t:'Feito é melhor que perfeito.',c:'foco'}];
-const AFFIRM_MAX=90;
+// Biblioteca (afirmacoes.js): 1.200 frases em 7 categorias e 4 línguas, já em ordem misturada.
+// As frases dela não ficam na conta; a lista própria (state.profile.affirm) guarda só as que ela escreveu.
+const AFF_LIB=window.AFFIRM_LIB||{cats:[{id:'amor',name:'Amor-próprio e confiança'}],items:[['Respire. Recomece.',0,'pt']]};
+const AFF_CATS_DEF=AFF_LIB.cats;
+const AFF_LIB_IDS=new Set(AFF_CATS_DEF.map(c=>c.id));
+const AFFIRM_DEF=AFF_LIB.items.map(([t,ci,l])=>({t,c:AFF_LIB.cats[ci].id,l,lib:1}));
+// Lista sugerida antiga (até 08/12/2026), para a migração tirar as frases dela da lista própria.
+const AFF_OLD_TXT=['Eu sou capaz de realizar tudo o que me proponho.','Um dia de cada vez, com calma e constância.','Pequenos passos todos os dias viram grandes conquistas.','Eu não preciso ser perfeita, só preciso continuar.','Organizar minha rotina é uma forma de cuidar de mim.','Eu mereço as coisas boas que estou construindo.','Eu confio no meu processo.','Disciplina me leva até a vida que eu sonho.','Hoje eu escolho fazer o meu melhor possível.','Eu respeito o meu ritmo.','Sonhe. Planeje. Conquiste.','Devagar também é caminho.','Respire. Recomece.','Feito é melhor que perfeito.'];
+const AFF_OLD_CAT={autoestima:'amor',calma:'calma',foco:'foco'};
+function affMigrate(p){
+  if(!p||p.affirmV===2) return p;
+  if(Array.isArray(p.affirm)){ const old=new Set(AFF_OLD_TXT);
+    p.affirm=p.affirm.map(x=>typeof x==='string'?{t:x,c:'autoestima'}:x).filter(x=>x&&String(x.t||'').trim()&&!old.has(String(x.t).trim())).map(x=>({t:String(x.t),c:AFF_OLD_CAT[x.c]||x.c}));
+    if(!p.affirm.length) delete p.affirm; }
+  if(Array.isArray(p.affirmCats)){ const cu=p.affirmCats.filter(c=>c&&c.id&&!AFF_OLD_CAT[c.id]&&!AFF_LIB_IDS.has(c.id)); if(cu.length) p.affirmCats=cu; else delete p.affirmCats; }
+  if(p.affirmNotif&&p.affirmNotif.cats) p.affirmNotif.cats=null;
+  p.affirmV=2; return p;
+}
+const AFFIRM_MAX=120;
 const AFF_EVERY=[['30','30 minutos'],['60','1 hora'],['120','2 horas'],['180','3 horas'],['240','4 horas'],['360','6 horas'],['720','12 horas'],['1440','1 vez por dia']];
-function affCats(){ const c=state.profile.affirmCats; return Array.isArray(c)&&c.length?c:AFF_CATS_DEF; }
+function affCats(){ const o=Array.isArray(state.profile.affirmCats)?state.profile.affirmCats.filter(c=>c&&c.id):[]; const by={}; o.forEach(c=>{ by[c.id]=c; });
+  return AFF_CATS_DEF.map(c=>by[c.id]?{id:c.id,name:by[c.id].name}:c).concat(o.filter(c=>!AFF_LIB_IDS.has(c.id))); }
 function affCatName(id){ const c=affCats().find(x=>x.id===id); return (c&&String(c.name||'').trim())||'Afirmação'; }
-function affItems(){ const a=state.profile.affirm; if(!Array.isArray(a)||!a.length) return AFFIRM_DEF; const cs=affCats(), c0=cs[0].id;
+// Frases que ela escreveu (editáveis)
+function affOwn(){ const a=state.profile.affirm; if(!Array.isArray(a)||!a.length) return []; const cs=affCats(), c0=cs[0].id;
   return a.map(x=>{ const t=typeof x==='string'?x:String((x&&x.t)||''); const c=x&&typeof x==='object'&&cs.some(y=>y.id===x.c)?x.c:c0; return {t,c}; }); }
+// Tudo o que roda: a biblioteca, com as frases dela espalhadas no meio (a ordem mistura línguas e categorias)
+function affItems(){ const own=affOwn().filter(x=>x.t.trim()), lib=AFFIRM_DEF; if(!own.length) return lib;
+  const out=[], step=Math.max(1,Math.floor(lib.length/(own.length+1))); let j=0;
+  lib.forEach((x,i)=>{ out.push(x); if((i+1)%step===0&&j<own.length) out.push(own[j++]); }); while(j<own.length) out.push(own[j++]); return out; }
 function affirmList(){ const l=affItems().map(x=>x.t.trim()).filter(Boolean); return l.length?l:AFFIRM_DEF.map(x=>x.t); }
 const dayNum=t=>Math.floor(Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())/86400000);
 function affirmOfDay(t,shift){ const l=affirmList(), n=l.length; const k=shift&&n>1?Math.max(1,Math.floor(n/2)):0; return '“'+l[(dayNum(t)+k)%n]+'”'; }
@@ -1186,7 +1196,7 @@ function renderHome(){
     const bar=el('span','cb'); const bi=el('i'); bi.style.width=its.length?(d/its.length*100)+'%':'0'; bar.appendChild(bi); ct.appendChild(bar);
     b.appendChild(ct); b.onclick=()=>go(k); cats.appendChild(b);
   });
-  const sq=affirmOfDay(t,true); $('sideQuote').textContent=sq; $('sideQuote').classList.toggle('long',sq.length>44);
+  const sq=affirmOfDay(t,true); $('sideQuote').textContent=sq; $('sideQuote').classList.toggle('long',sq.length>44&&sq.length<=80); $('sideQuote').classList.toggle('xlong',sq.length>80);
 
   // hoje
   const list=$('todayList'); list.textContent='';
@@ -1386,12 +1396,12 @@ function renderSettings(){
   notifState();
 }
 function affEnsure(){ const p=state.profile; p.affirmCats=affCats().map(c=>({id:c.id,name:c.name}));
-  p.affirm=(Array.isArray(p.affirm)&&p.affirm.length?affItems():AFFIRM_DEF).map(x=>({t:x.t,c:x.c})); return p.affirm; }
+  p.affirm=affOwn().map(x=>({t:x.t,c:x.c})); p.affirmV=2; return p.affirm; }
 function setAffNotif(patch){ state.profile.affirmNotif=Object.assign({},affNotif(),patch); }
 let affOpen=null;
 function drawAffirm(){
   const box=$('pAff'); box.textContent='';
-  const p=state.profile, own=Array.isArray(p.affirm)&&p.affirm.length>0;
+  const p=state.profile, own=affOwn().length>0;
   const changed=()=>{ save(); renderHome(); };
   const redrawLater=()=>setTimeout(()=>{ if(!box.contains(document.activeElement)) drawAffirm(); },0);
   const xBtn=(label,fn)=>{ const x=el('button','ax'); x.type='button'; x.setAttribute('aria-label',label); x.appendChild(icon('x')); x.onclick=fn; return x; };
@@ -1404,7 +1414,7 @@ function drawAffirm(){
 
   // Recolhido: um resumo e três botões; só a parte escolhida abre.
   const n=affNotif(), ev0=(AFF_EVERY.find(e=>+e[0]===n.every)||[0,n.every+' min'])[1];
-  box.appendChild(el('p','',affItems().length+' frases em '+affCats().length+' categoria'+(affCats().length===1?'':'s')+' · no celular: '+(n.on?(n.every>=1440?'1 vez por dia':'a cada '+ev0)+', das '+pad(n.from)+'h às '+pad(n.to)+'h':'desligado')+'.'));
+  box.appendChild(el('p','',affItems().length.toLocaleString('pt-BR')+' frases em '+affCats().length+' categoria'+(affCats().length===1?'':'s')+' · no celular: '+(n.on?(n.every>=1440?'1 vez por dia':'a cada '+ev0)+', das '+pad(n.from)+'h às '+pad(n.to)+'h':'desligado')+'.'));
   const tabs=el('div','btnrow'); tabs.style.marginTop='0';
   [['frases','Frases'],['cats','Categorias'],['cel','No celular']].forEach(([k,l])=>{ const b=el('button','pill'+(affOpen===k?' solid':''),l); b.type='button'; b.setAttribute('aria-expanded',String(affOpen===k));
     b.onclick=()=>{ affOpen=affOpen===k?null:k; drawAffirm(); }; tabs.appendChild(b); });
@@ -1419,8 +1429,8 @@ function drawAffirm(){
     inp.oninput=()=>{ affEnsure(); p.affirmCats[i].name=inp.value.slice(0,24); changed(); };
     inp.onblur=()=>{ if(Array.isArray(p.affirmCats)&&p.affirmCats[i]&&!String(p.affirmCats[i].name||'').trim()){ p.affirmCats[i].name='Sem nome'; changed(); } redrawLater(); };
     r.append(inp,xBtn('Apagar categoria '+(c.name||''),()=>{
-      if(cats.length<=1){ toast('Deixe pelo menos uma categoria'); return; }
-      const dest=cats.find(y=>y.id!==c.id), n=affItems().filter(y=>y.c===c.id).length;
+      if(AFF_LIB_IDS.has(c.id)){ toast('Categoria da biblioteca: pode renomear, mas não apagar. Para não receber, desmarque em “No celular”.'); return; }
+      const dest=cats.find(y=>y.id!==c.id), n=affOwn().filter(y=>y.c===c.id).length;
       if(!confirm('Apagar a categoria “'+(c.name||'')+'”?'+(n?' '+(n===1?'A afirmação dela vai':'As '+n+' afirmações dela vão')+' para “'+(dest.name||'')+'”.':''))) return;
       affEnsure().forEach(y=>{ if(y.c===c.id) y.c=dest.id; }); p.affirmCats=p.affirmCats.filter(y=>y.id!==c.id);
       const an=affNotif(); if(an.cats){ const l=an.cats.filter(z=>z!==c.id); setAffNotif({cats:l.length?l:null}); }
@@ -1432,9 +1442,11 @@ function drawAffirm(){
 
   // ---- Frases
   if(affOpen==='frases'){
-  box.appendChild(el('h4','affh','Frases'));
+  box.appendChild(el('p','hint','O app usa a biblioteca de '+AFFIRM_DEF.length.toLocaleString('pt-BR')+' frases em português, inglês, francês e espanhol, sempre misturando as línguas e as categorias. Aqui ficam as frases que você escreveu: elas entram no meio da biblioteca.'));
+  box.appendChild(el('h4','affh','Minhas frases'));
   const catOpts=affCats().map(c=>[c.id,String(c.name||'').trim()||'Sem nome']);
-  affItems().forEach((it,i)=>{
+  if(!own) box.appendChild(el('p','hint','Nenhuma ainda.'));
+  affOwn().forEach((it,i)=>{
     const w=el('div','affitem'), r=el('div','affrow'); const inp=el('input'); inp.type='text'; inp.maxLength=AFFIRM_MAX; inp.value=it.t; inp.setAttribute('aria-label','Afirmação '+(i+1));
     inp.oninput=()=>{ affEnsure()[i].t=inp.value.slice(0,AFFIRM_MAX); changed(); };
     inp.onblur=()=>{ const l=p.affirm; if(Array.isArray(l)&&l[i]&&!String(typeof l[i]==='string'?l[i]:l[i].t||'').trim()){ l.splice(i,1); if(!l.length) delete p.affirm; changed(); } redrawLater(); };
@@ -1444,10 +1456,9 @@ function drawAffirm(){
   });
   const nsel=el('select','affcat'); fillSelect(nsel,catOpts,catOpts[0][0]); nsel.setAttribute('aria-label','Categoria da nova afirmação');
   const nw=el('div','affitem'); nw.append(addRow('Escreva uma afirmação nova',AFFIRM_MAX,v=>{ affEnsure().push({t:v,c:nsel.value}); toast('Afirmação adicionada'); }),nsel); box.appendChild(nw);
-  if(own||Array.isArray(p.affirmCats)){ const rs=el('button','pill'); rs.type='button'; rs.textContent='Voltar para as sugestões';
-    rs.onclick=()=>{ if(!confirm('Trocar as suas frases e categorias pelas sugeridas? O que você escreveu será apagado.')) return; delete p.affirm; delete p.affirmCats; setAffNotif({cats:null}); changed(); drawAffirm(); };
+  if(own){ const rs=el('button','pill danger'); rs.type='button'; rs.textContent='Apagar minhas frases';
+    rs.onclick=()=>{ if(!confirm('Apagar todas as frases que você escreveu? A biblioteca continua.')) return; delete p.affirm; changed(); drawAffirm(); };
     box.appendChild(rs); }
-  else box.appendChild(el('p','hint','Esta é a lista sugerida. Ao editar, apagar ou adicionar, ela vira a sua lista. Se você apagar todas as frases, a sugerida volta.'));
   }
 
   // ---- No celular
@@ -2213,7 +2224,7 @@ function clean(s){
   if(s.v!==2) return migrate(s);
   const b=blank();
   return {v:2,tasks:Array.isArray(s.tasks)?s.tasks.filter(t=>t&&t.id&&t.name&&t.date).map(t=>{const x=Object.assign({cat:'pessoal',prio:'media',rec:{type:'none'},subs:[],files:[]},t); x.files=(x.files||[]).filter(f=>f&&typeof f.id==='string'&&f.id.includes('/')); return x;}):[],
-    st:s.st||{},sd:s.sd||{},mv:s.mv||{},closed:s.closed||{},profile:Object.assign(b.profile,s.profile||{}),fin:finClean(s.fin)};
+    st:s.st||{},sd:s.sd||{},mv:s.mv||{},closed:s.closed||{},profile:affMigrate(Object.assign(b.profile,s.profile||{})),fin:finClean(s.fin)};
 }
 
 /* ---------- Anexos (Supabase Storage) ---------- */
