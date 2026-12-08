@@ -16,5 +16,5 @@ window.ROTINA_CONFIG = {
   SUPABASE_KEY: "sb_publishable_vCw95vHzdgsJANh4osgHWQ_tuVp8Mxf",
 
   // Chave PÚBLICA gerada no arquivo gerar-chaves.html
-  VAPID_PUBLIC_KEY: "BH7_B1lyJxNUU8E_7eu9IuX8xu10eGWnK2f3PeCIr_raq0ouf6MYIDkvy7KCBA7JSwxSXyVunzTTxYS-a5fJBlE"
+  VAPID_PUBLIC_KEY: "BHlVj38FPD0GJOorQaOd0Ladyr97NaW2c0xYnoVEbwSsDNQGskouXgKzK_p1v5i8FUQXxI96UWDN8BDNCX-4ZtA"
 };
