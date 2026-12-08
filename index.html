@@ -1388,6 +1388,7 @@ function renderSettings(){
 function affEnsure(){ const p=state.profile; p.affirmCats=affCats().map(c=>({id:c.id,name:c.name}));
   p.affirm=(Array.isArray(p.affirm)&&p.affirm.length?affItems():AFFIRM_DEF).map(x=>({t:x.t,c:x.c})); return p.affirm; }
 function setAffNotif(patch){ state.profile.affirmNotif=Object.assign({},affNotif(),patch); }
+let affOpen=null;
 function drawAffirm(){
   const box=$('pAff'); box.textContent='';
   const p=state.profile, own=Array.isArray(p.affirm)&&p.affirm.length>0;
@@ -1401,10 +1402,17 @@ function drawAffirm(){
   const field=(id,label,ctl)=>{ const f=el('div','field'); const lb=el('label','',label); lb.htmlFor=id; ctl.id=id; f.append(lb,ctl); return f; };
   const hm=s=>s.slice(0,2)+':'+s.slice(2);
 
-  box.appendChild(el('p','','O Início mostra uma afirmação por dia. Com as notificações ativadas, elas também chegam no celular de tempo em tempo.'));
+  // Recolhido: um resumo e três botões; só a parte escolhida abre.
+  const n=affNotif(), ev0=(AFF_EVERY.find(e=>+e[0]===n.every)||[0,n.every+' min'])[1];
+  box.appendChild(el('p','',affItems().length+' frases em '+affCats().length+' categoria'+(affCats().length===1?'':'s')+' · no celular: '+(n.on?(n.every>=1440?'1 vez por dia':'a cada '+ev0)+', das '+pad(n.from)+'h às '+pad(n.to)+'h':'desligado')+'.'));
+  const tabs=el('div','btnrow'); tabs.style.marginTop='0';
+  [['frases','Frases'],['cats','Categorias'],['cel','No celular']].forEach(([k,l])=>{ const b=el('button','pill'+(affOpen===k?' solid':''),l); b.type='button'; b.setAttribute('aria-expanded',String(affOpen===k));
+    b.onclick=()=>{ affOpen=affOpen===k?null:k; drawAffirm(); }; tabs.appendChild(b); });
+  box.appendChild(tabs);
 
   // ---- Categorias
-  box.appendChild(el('h4','','Categorias'));
+  if(affOpen==='cats'){
+  box.appendChild(el('h4','affh','Categorias'));
   const cats=affCats();
   cats.forEach((c,i)=>{
     const r=el('div','affrow'); const inp=el('input'); inp.type='text'; inp.maxLength=24; inp.value=c.name||''; inp.placeholder='Nome da categoria'; inp.setAttribute('aria-label','Nome da categoria '+(i+1));
@@ -1420,8 +1428,10 @@ function drawAffirm(){
     box.appendChild(r);
   });
   box.appendChild(addRow('Nova categoria',24,v=>{ affEnsure(); const id='c'+uid(); p.affirmCats.push({id,name:v}); const an=affNotif(); if(an.cats) setAffNotif({cats:an.cats.concat(id)}); toast('Categoria criada'); }));
+  }
 
   // ---- Frases
+  if(affOpen==='frases'){
   box.appendChild(el('h4','affh','Frases'));
   const catOpts=affCats().map(c=>[c.id,String(c.name||'').trim()||'Sem nome']);
   affItems().forEach((it,i)=>{
@@ -1438,10 +1448,11 @@ function drawAffirm(){
     rs.onclick=()=>{ if(!confirm('Trocar as suas frases e categorias pelas sugeridas? O que você escreveu será apagado.')) return; delete p.affirm; delete p.affirmCats; setAffNotif({cats:null}); changed(); drawAffirm(); };
     box.appendChild(rs); }
   else box.appendChild(el('p','hint','Esta é a lista sugerida. Ao editar, apagar ou adicionar, ela vira a sua lista. Se você apagar todas as frases, a sugerida volta.'));
+  }
 
   // ---- No celular
+  if(affOpen!=='cel') return;
   box.appendChild(el('h4','affh','No celular'));
-  const n=affNotif();
   const tg=el('label','affchk'); const cb=el('input'); cb.type='checkbox'; cb.checked=n.on; cb.onchange=()=>{ setAffNotif({on:cb.checked}); changed(); drawAffirm(); };
   tg.append(cb,el('span','','Receber afirmações nas notificações')); box.appendChild(tg);
   if(n.on){
