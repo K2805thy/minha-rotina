@@ -1,7 +1,7 @@
 // Service worker do "Minha rotina": funciona sem internet e recebe notificações.
-const VERSAO = 'rotina-v3';
+const VERSAO = 'rotina-v4';
 const ARQUIVOS = ['./', './index.html', './config.js', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon.png', './icons/badge-96.png'];
+  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/favicon.png', './icons/badge-96.png', './icons/logo.svg'];
 const abs = p => new URL(p, self.registration.scope).href;
 
 self.addEventListener('install', e => {
