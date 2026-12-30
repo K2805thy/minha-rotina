@@ -546,9 +546,10 @@ input[type=text],input[type=email],input[type=password],input[type=number],input
 /* cabeçalho do Início */
 .top0{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px 0;margin-top:calc(-1 * env(safe-area-inset-top,0px))}
 .top0 .sync{margin:0;padding:0;background:none;font-size:14.5px;flex:1}.top0 .gear{position:static;background:none;border:1px solid #BEB5A9}
+.ola{font:italic 400 clamp(38px,10.6vw,56px)/1.1 var(--sf);margin:0;padding:14px 16px 0;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .day0{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 20px;align-items:center;padding:16px 16px 22px}
 .day0 .nu{font:400 clamp(118px,34vw,172px)/.78 var(--sf);font-variation-settings:"opsz" 96;letter-spacing:-.06em;color:var(--beige);padding-right:.05em}
-.day0 h1{font:italic 400 clamp(34px,9.4vw,52px)/1 var(--sf);margin:0;white-space:nowrap}.day0 .when{color:var(--muted);font-size:16.5px;margin-top:8px}.day0 .hi{font-size:16.5px;margin:10px 0 0}
+.day0 h1{font:italic 400 clamp(30px,8vw,46px)/1 var(--sf);margin:0;white-space:nowrap}.day0 .when{color:var(--muted);font-size:16.5px;margin-top:8px}.day0 .hi{font-size:16.5px;margin:10px 0 0}
 .wk0{display:grid;grid-template-columns:repeat(7,1fr);border-block:1px solid var(--cream);margin:0 16px}
 .wk0 button{border:0;background:none;padding:11px 0 8px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:14px;color:var(--muted);min-height:76px}.wk0 b{font:400 25px/1 var(--sf);color:var(--cream)}.wk0 i{width:5px;height:5px;border-radius:50%}.wk0 i.on{background:var(--beige)}.wk0 .td{background:var(--sand);color:var(--cream)}
 .daycard{background:var(--sand);color:var(--cream);border-radius:6px;margin-top:18px}.dc-head{font-style:italic;font-size:23px;margin-bottom:10px}.dc-head .pc{font:400 16px Jost,sans-serif}
@@ -575,7 +576,8 @@ input[type=text],input[type=email],input[type=password],input[type=number],input
 <section class="view" id="v-inicio">
   <div class="top0"><div class="sync" id="syncChip"><i></i><span id="syncTxt">Carregando…</span></div>
     <button class="gear" data-go="ajustes" aria-label="Configurações"><svg class="i"><use href="#i-gear"/></svg></button></div>
-  <div class="day0"><div class="nu" id="heroN" aria-hidden="true"></div><div><h1 id="heroW"></h1><div class="when" id="when"></div><p class="hi" id="hello">Olá!</p></div></div>
+  <p class="ola" id="ola">Olá, Kathy</p>
+  <div class="day0"><div class="nu" id="heroN" aria-hidden="true"></div><div><h1 id="heroW"></h1><div class="when" id="when"></div><p class="hi" id="hello"></p></div></div>
   <div class="wk0" id="homeWk"></div>
 
   <div class="daycard">
@@ -982,7 +984,7 @@ function blank(){return {v:2,tasks:[],st:{},sd:{},mv:{},closed:{},profile:{name:
 // Planner (planner.js): se vierem dados de uma versão antiga do app, sem o planner, mantém os que já estão aqui.
 function plKeep(raw,prev){ if(raw&&!raw.pl&&prev&&Object.keys(prev).length){ state.pl=prev; return true; } return false; }
 function finBlank(){ return {tx:[],budget:{},notes:{},reservePct:0}; }
-let state=blank(), store=null, autoName='', assets=null;
+let state=blank(), store=null, autoName='Kathy', assets=null;
 const byId=id=>state.tasks.find(t=>t.id===id);
 const catName=c=>(state.profile.cats&&state.profile.cats[c])||CAT_DEF[c]||c;
 const isRec=t=>t.rec&&t.rec.type&&t.rec.type!=='none';
@@ -1148,7 +1150,7 @@ function subsDone(o){ const t=o.t; if(!t.subs) return []; if(isRec(t)) return ((
 function renderHome(){
   const t=today(), p=state.profile;
   const name=(p.name||autoName).trim();
-  $('hello').textContent=(name?'Olá, '+name+'. ':'')+(p.phrase||'Pequenos hábitos, grandes conquistas.').replace(/([^.!?…])$/,'$1.'); $('heroN').textContent=t.getDate(); $('heroW').textContent=DOW_LONG[t.getDay()];
+  $('ola').textContent=name?'Olá, '+name:'Olá'; $('hello').textContent=(p.phrase||'Pequenos hábitos, grandes conquistas.').replace(/([^.!?…])$/,'$1.'); $('heroN').textContent=t.getDate(); $('heroW').textContent=DOW_LONG[t.getDay()];
   $('when').textContent=MONTHS[t.getMonth()]+' de '+t.getFullYear(); renderWeek(); renderTiles();
   const st=streakNow();
   $('stk').textContent=st?(st===1?'1 dia completo. Continue amanhã.':st+' dias completos seguidos.'):'Conclua tudo hoje e comece uma sequência.';
@@ -2523,7 +2525,7 @@ function showAuth(mode,info){
 async function onLogin(user){
   if(me&&me.id===user.id) return;
   me=user; assets=assetsImpl;
-  autoName=((user.user_metadata&&user.user_metadata.name)||'').split(' ')[0];
+  autoName=((user.user_metadata&&user.user_metadata.name)||'').split(' ')[0]||'Kathy';
   store={label:'Suas tarefas estão salvas na sua conta.',save:s=>sbc.from('rotina').upsert({user_id:me.id,data:s,device:DEV,updated_at:new Date().toISOString()}).then(r=>{if(r.error) throw r.error;})};
   const cache=cacheLoad(); state=clean(cache?cache.s:null); dirty=!!(cache&&cache.dirty);
   if(!recovering) $('auth').hidden=true;
