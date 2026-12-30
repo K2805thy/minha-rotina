@@ -15,7 +15,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..600;1,6..96,400..600&family=Caveat:wght@500;600;700&family=Jost:wght@400;500;600&family=Pinyon+Script&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&display=swap" rel="stylesheet">
 <style>
 /* Estética clara, cinza e off-white (estilo planner do Notion): o mesmo tema vale nos dois modos. */
 :root{
@@ -358,6 +358,9 @@ dialog::backdrop{background:rgba(30,30,30,.45)}
 .ping .at span{font-size:13px;color:var(--muted)}
 .ping button{background:none;border:0;color:var(--muted);padding:6px}
 .status{font-size:12px;color:var(--muted);text-align:center;margin:28px 0 0}
+.app.wide{max-width:1000px}
+.plcard{width:100%;border:0;text-align:left;margin-top:14px;display:flex;align-items:center;gap:14px;background:#E8DFD3;border-radius:20px;padding:15px 18px}
+.plcard span{flex:1;font-size:13px;color:#5E4A3E}.plcard b{display:block;font-family:"Cormorant Garamond",Georgia,serif;font-size:23px;font-weight:600;line-height:1.1;color:#232323}
 @media (min-width:560px){ .app{border-left:1px solid var(--line);border-right:1px solid var(--line)} }
 @media (prefers-reduced-motion: reduce){*{transition:none!important}}
 .auth{position:fixed;inset:0;z-index:80;background:var(--bg);overflow:auto;padding:calc(env(safe-area-inset-top,0px) + 40px) 22px calc(30px + env(safe-area-inset-bottom,0px))}
@@ -578,6 +581,7 @@ img.logo{display:block;width:76px;height:76px;border-radius:22px;border:1px soli
   <div class="pad">
     <div id="installWrap"></div>
     <div class="alerts" id="alerts"></div>
+    <button class="plcard" id="plHoje"><svg class="i"><use href="#i-pen"/></svg><span><b>Escrever no planner de hoje</b>agenda, prioridades e gratidão, à mão</span><svg class="i" style="width:16px;height:16px"><use href="#i-chev"/></svg></button>
     <div id="finHome"></div>
 
     <div class="sec-h"><h2>Áreas</h2><button class="link" data-go="tarefas">Minhas tarefas <svg class="i"><use href="#i-chev"/></svg></button></div>
@@ -631,6 +635,7 @@ img.logo{display:block;width:76px;height:76px;border-radius:22px;border:1px soli
       <div class="bt"><b>Fechamento do dia</b><span id="closeSub">Veja o que ficou pendente e transfira para amanhã</span></div>
       <svg class="i chev"><use href="#i-chev"/></svg>
     </button>
+    <div class="toolrow" style="justify-content:center"><button class="pill" data-go="relatorios"><svg class="i"><use href="#i-bars"/></svg>Ver relatórios</button></div>
     <p class="qline" id="quote"></p>
   </div>
 </section>
@@ -688,6 +693,13 @@ img.logo{display:block;width:76px;height:76px;border-radius:22px;border:1px soli
     <div class="sec-h"><h2>Últimos 6 meses</h2></div>
     <div class="panel" id="finM6"></div>
   </div>
+</section>
+
+<!-- ============ PLANNER ============ -->
+<section class="view" id="v-planner">
+  <div class="pagehead"><h1>Planner</h1><p>Folhas, bem-estar e sonhos.</p>
+    <button class="gear" data-go="ajustes" aria-label="Configurações"><svg class="i"><use href="#i-gear"/></svg></button></div>
+  <div class="pad" style="padding-top:16px"><div id="plHost"></div></div>
 </section>
 
 <!-- ============ RELATÓRIOS ============ -->
@@ -776,7 +788,7 @@ img.logo{display:block;width:76px;height:76px;border-radius:22px;border:1px soli
   <button class="tab add" id="tabAdd" aria-label="Adicionar tarefa"><svg class="i"><use href="#i-plusc"/></svg>Adicionar</button>
   <button class="tab" data-tab="calendario"><svg class="i"><use href="#i-cal"/></svg>Calendário</button>
   <button class="tab" data-tab="financas"><svg class="i"><use href="#i-wallet"/></svg>Finanças</button>
-  <button class="tab" data-tab="relatorios"><svg class="i"><use href="#i-bars"/></svg>Relatórios</button>
+  <button class="tab" data-tab="planner"><svg class="i"><use href="#i-book"/></svg>Planner</button>
 </nav></div>
 
 <div class="auth" id="auth" hidden><div class="auth-in">
@@ -979,7 +991,9 @@ const TEMPLATES={
 };
 
 /* ================= Estado ================= */
-function blank(){return {v:2,tasks:[],st:{},sd:{},mv:{},closed:{},profile:{name:'',phrase:'',cats:{},remind:'30',summaryHour:8,closeHour:20,liked:[]},fin:finBlank()};}
+function blank(){return {v:2,tasks:[],st:{},sd:{},mv:{},closed:{},profile:{name:'',phrase:'',cats:{},remind:'30',summaryHour:8,closeHour:20,liked:[]},fin:finBlank(),pl:{}};}
+// Planner (planner.js): se vierem dados de uma versão antiga do app, sem o planner, mantém os que já estão aqui.
+function plKeep(raw,prev){ if(raw&&!raw.pl&&prev&&Object.keys(prev).length){ state.pl=prev; return true; } return false; }
 function finBlank(){ return {tx:[],budget:{},notes:{},reservePct:0}; }
 let state=blank(), store=null, autoName='', assets=null;
 const byId=id=>state.tasks.find(t=>t.id===id);
@@ -1087,7 +1101,7 @@ function fmtDate(k,withDow){
 }
 
 /* ================= Navegação ================= */
-const VIEWS=['inicio','tarefas','calendario','financas','relatorios','ajustes'];
+const VIEWS=['inicio','tarefas','calendario','financas','planner','relatorios','ajustes'];
 let catFilter='todas', stFilter='abertas', query='';
 function route(){
   let v=(location.hash||'').slice(1);
@@ -1097,6 +1111,7 @@ function route(){
   if(!VIEWS.includes(v)) v='inicio';
   VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
   document.querySelectorAll('.tab[data-tab]').forEach(b=>{const on=b.dataset.tab===v; b.classList.toggle('on',on); b.setAttribute('aria-current',on?'page':'false');});
+  document.querySelector('.app').classList.toggle('wide',v==='planner');
   $('tabAdd').setAttribute('aria-label',v==='financas'?'Adicionar gasto':'Adicionar tarefa');
   render(); window.scrollTo(0,0);
 }
@@ -1113,6 +1128,7 @@ function render(){
   try{ renderFin(); }catch(e){ console.error(e); }
   try{ renderReports(); }catch(e){ console.error(e); }
   try{ renderSettings(); }catch(e){ console.error(e); }
+  try{ if(window.ROTINA&&ROTINA.refresh) ROTINA.refresh(); }catch(e){ console.error(e); }
 }
 
 function taskRow(o,opts){
@@ -1317,7 +1333,7 @@ function dayList(box,d,withAdd){
   const occ=sortOcc(occOn(d)); const tl=el('div','tlist');
   if(!occ.length) tl.appendChild(el('div','empty','Nenhuma tarefa neste dia.'));
   occ.forEach(o=>tl.appendChild(taskRow(o))); g.appendChild(tl);
-  if(withAdd){ const b=el('button','pill'); b.style.marginTop='10px'; b.append(icon('plus'),'Nova tarefa neste dia'); b.onclick=()=>openForm(null,{date:key(d)}); g.appendChild(b); }
+  if(withAdd){ const b=el('button','pill'); b.style.marginTop='10px'; b.append(icon('plus'),'Nova tarefa neste dia'); b.onclick=()=>openForm(null,{date:key(d)}); g.appendChild(b); const w=el('button','pill'); w.style.cssText='margin:10px 0 0 8px'; w.append(icon('pen'),'Escrever no planner'); w.onclick=()=>abrirPlanner(key(d)); g.appendChild(w); }
   box.appendChild(g);
 }
 document.querySelectorAll('#calMode button').forEach(b=>b.onclick=()=>{calMode=b.dataset.m; if(calMode!=='mes') calDate=new Date(calSel); renderCal();});
@@ -1491,7 +1507,7 @@ $('pRem').addEventListener('change',e=>{state.profile.remind=e.target.value;save
 $('pSum').addEventListener('change',e=>{state.profile.summaryHour=+e.target.value;save();});
 $('pClose').addEventListener('change',e=>{state.profile.closeHour=+e.target.value;save();renderHome();});
 function notifState(){ pushUI(); }
-$('wipe').onclick=()=>{ if(confirm('Apagar todas as tarefas e todo o histórico? Isso não pode ser desfeito.')){ const p=state.profile, f=state.fin; state=blank(); state.profile=p; state.fin=f; save(); render(); scheduleAgenda(); toast('Tudo apagado'); } };
+$('wipe').onclick=()=>{ if(confirm('Apagar todas as tarefas e todo o histórico? Isso não pode ser desfeito.')){ const p=state.profile, f=state.fin, pl=state.pl; state=blank(); state.profile=p; state.fin=f; state.pl=pl; save(); render(); scheduleAgenda(); toast('Tudo apagado'); } };
 
 /* ================= Folhas ================= */
 const dlg=$('sheet'), sb=$('sheetBody');
@@ -1977,6 +1993,21 @@ $('finRep').onclick=()=>openFinRepeat();
 $('finFutAdd').onclick=()=>openFinForm(null,{type:'in',paid:false,cat:'Freelas e honorários'});
 $('finBudEdit').onclick=()=>openFinBudget();
 
+/* ---------- Planner (planner.js) ---------- */
+function abrirPlanner(k){ if(window.ROTINA.abrirDia) window.ROTINA.abrirDia(k); else go('planner'); }
+$('plHoje').onclick=()=>abrirPlanner(key(today()));
+window.ROTINA={
+  get S(){ return state.pl||(state.pl={}); },
+  ready:()=>!!(store&&me), uid:()=>me?me.id:'', save, toast, pull, render,
+  frase:k=>{ const l=affItems().filter(x=>!x.l||x.l==='pt').map(x=>x.t.trim()).filter(Boolean); return l.length?l[dayNum(fromKey(k))%l.length]:'Um dia de cada vez.'; },
+  tasks:k=>sortOcc(occOn(fromKey(k)).filter(o=>stOf(o)!=='x')).map(o=>({id:o.t.id,n:o.t.name,h:o.t.time||'',ok:stOf(o)==='c'})),
+  novaTarefa:(x,k)=>{ if(!x||!x.n||!/^\d{4}-\d\d-\d\d$/.test(k)) return false; const id='pl-'+String(x.id||uid()); if(byId(id)) return false;
+    state.tasks.push({id,name:String(x.n).slice(0,80),cat:'pessoal',date:k,time:/^\d\d:\d\d$/.test(x.h||'')?x.h:'',prio:'media',due:'',rec:{type:'none'},remind:x.h?(state.profile.remind??'30'):null,waitOn:'',notes:'',subs:[],icon:'star',files:[],status:x.ok?'c':'n',created:key(today())}); save(); return true; },
+  upload:async f=>{ if(!assets) throw new Error('sem conta'); return (await assets.upload(f)).id; },
+  del:p=>assets?assets.delete(p):Promise.resolve(),
+  download:async p=>{ const {data,error}=await sbc.storage.from('anexos').download(p); if(error||!data) throw error||new Error('vazio'); return data; }
+};
+
 /* ---------- Início ---------- */
 function finHomeAlert(addAlert){
   const soon=finSoon(); if(!soon.length) return;
@@ -2203,7 +2234,7 @@ async function flush(){
   if(!store) return;
   if(!navigator.onLine){ dirty=true; cacheSave(); syncMode='offline'; updateSync(); return; }
   if(writing){pending=true;return;} writing=true; updateSync();
-  try{ prune(); await store.save(clone(state)); dirty=false; lastSync=new Date(); syncMode='cloud'; cacheSave(); setStatus(store.label); }
+  try{ prune(); await store.save(clone(state)); dirty=false; lastSync=new Date(); syncMode='cloud'; cacheSave(); setStatus(store.label); if(!pending&&!timer&&window.ROTINA&&ROTINA.onFlush) ROTINA.onFlush(); }
   catch(e){ dirty=true; cacheSave(); setStatus('Não foi possível salvar agora. Vou tentar de novo sozinha.'); setTimeout(()=>{ if(dirty) flush(); },15000); }
   writing=false; updateSync(); if(pending){pending=false;flush();}
 }
@@ -2224,7 +2255,7 @@ function clean(s){
   if(s.v!==2) return migrate(s);
   const b=blank();
   return {v:2,tasks:Array.isArray(s.tasks)?s.tasks.filter(t=>t&&t.id&&t.name&&t.date).map(t=>{const x=Object.assign({cat:'pessoal',prio:'media',rec:{type:'none'},subs:[],files:[]},t); x.files=(x.files||[]).filter(f=>f&&typeof f.id==='string'&&f.id.includes('/')); return x;}):[],
-    st:s.st||{},sd:s.sd||{},mv:s.mv||{},closed:s.closed||{},profile:affMigrate(Object.assign(b.profile,s.profile||{})),fin:finClean(s.fin)};
+    st:s.st||{},sd:s.sd||{},mv:s.mv||{},closed:s.closed||{},profile:affMigrate(Object.assign(b.profile,s.profile||{})),fin:finClean(s.fin),pl:(s.pl&&typeof s.pl==='object'&&!Array.isArray(s.pl))?s.pl:{}};
 }
 
 /* ---------- Anexos (Supabase Storage) ---------- */
@@ -2247,7 +2278,7 @@ async function pull(){
   const cache=cacheLoad();
   if(data){
     if(cache&&cache.dirty&&cache.t>new Date(data.updated_at).getTime()){ state=clean(cache.s); dirty=true; flush(); }
-    else if(!timer&&!writing&&!pending){ state=clean(data.data); dirty=false; cacheSave(); }
+    else if(!timer&&!writing&&!pending){ const antes=state.pl; state=clean(data.data); dirty=false; if(plKeep(data.data,antes)) save(); cacheSave(); }
   } else {
     state=clean(cache?cache.s:null);
     if(state.tasks.length||state.profile.name) flush();
@@ -2260,7 +2291,7 @@ function subscribe(){
   channel=sbc.channel('rotina-'+me.id).on('postgres_changes',{event:'*',schema:'public',table:'rotina',filter:'user_id=eq.'+me.id},payload=>{
     const row=payload.new; if(!row||!row.data||row.device===DEV) return;
     if(timer||writing||pending||dirty) return;
-    state=clean(row.data); lastSync=new Date(); cacheSave();
+    const antes=state.pl; state=clean(row.data); lastSync=new Date(); if(plKeep(row.data,antes)) save(); cacheSave();
     if(!dlg.open) render(); else { renderHome(); renderSettings(); }
     updateSync();
   }).subscribe();
@@ -2478,6 +2509,7 @@ async function onLogin(user){
   if(!recovering) $('auth').hidden=true;
   syncMode=navigator.onLine?'load':'offline'; render(); updateSync();
   try{ await pull(); }catch(e){ syncMode='offline'; setStatus('Sem conexão agora. Suas tarefas do aparelho continuam aqui.'); }
+  if(window.ROTINA&&ROTINA.entrou) ROTINA.entrou();
   subscribe(); loadNotified(); pushUI(); refreshPush(); buildAgenda(); checkReminders();
 }
 function onLogout(){
@@ -2509,7 +2541,7 @@ function backupUI(){
       const nf=n.fin.tx.length;
       if(!n.tasks.length&&!nf&&!(s.habits&&s.habits.length)){ hint.textContent='Este arquivo não tem tarefas nem finanças do app.'; return; }
       if(!confirm('Substituir tudo o que está no app pelas '+n.tasks.length+' tarefas'+(nf?' e '+nf+' lançamentos de finanças':'')+' deste arquivo?')) return;
-      const prof=state.profile; state=n; if(!state.profile.name) state.profile.name=prof.name;
+      const prof=state.profile, antes=state.pl; state=n; plKeep(s,antes); if(!state.profile.name) state.profile.name=prof.name;
       save(); render(); hint.textContent='Cópia restaurada.'; toast('Cópia restaurada');
       const lost=(s.tasks||[]).some(t=>(t.files||[]).length); if(lost) hint.textContent='Cópia restaurada. Os anexos do app antigo não vêm junto: anexe de novo se precisar.';
     }catch(e){ hint.textContent='Não foi possível ler este arquivo. Escolha uma cópia salva pelo app (.json).'; }
@@ -2538,5 +2570,6 @@ start();
 })();
 
 </script>
+<script src="planner.js"></script>
 </body>
 </html>
